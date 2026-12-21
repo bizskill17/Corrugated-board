@@ -780,6 +780,8 @@ def normalize_tally_unit_name(unit_name: Any) -> str:
         return "PCS"
     if cleaned in {"REAM", "REEM"}:
         return "NOS"
+    if cleaned in {"PACKET", "PACKETS", "PKT", "PKTS"}:
+        return "PKT"
     if cleaned in {"CARTON", "CARTOON", "BOX", "BOXES"}:
         return "PCS"
     return cleaned
