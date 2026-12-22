@@ -294,7 +294,7 @@ function drawSpecBlock(doc: jsPDF, y: number, npdRow: RowRecord) {
     ["NO.OF PLY", valueOf(npdRow, "ply"), "FLUTING %", "B-37%", "A-45%", calculatedWeightPerBox(npdRow)],
     ["FLAP", valueOf(npdRow, "flapSize"), "CREASEING\nTYPE (M/F)", "M/F", "Glue / Stitch", calculatedWeightPerBox(npdRow)],
     ["TRIMMING", 16, "PRINTING\nCOLOUR", valueOf(npdRow, "printingColour1"), valueOf(npdRow, "printingColour2"), valueOf(npdRow, "printingColour2") ? 2 : valueOf(npdRow, "printingColour1") ? 1 : "", PINK],
-    ["REQUIRED BS", valueOf(npdRow, "bsKgCm2Calculated", "bsKgCm2Std"), "FLUTE", valueOf(npdRow, "fluteType"), "Box\nType", "RSC"],
+    ["REQUIRED BS", valueOf(npdRow, "bsKgCm2Calculated", "bsKgCm2Std"), "FLUTE", valueOf(npdRow, "fluteType"), "Box\nType", valueOf(npdRow, "boxType") || "RSC"],
     ["REQUIRED BOARD GSM", valueOf(npdRow, "standardBGsm", "calculatedBGsm"), "Cal. BGSM", valueOf(npdRow, "calculatedBGsm", "standardBGsm"), "TOP", valueOf(npdRow, "topPaperShade"), PINK],
     ["REQUIRED CS", valueOf(npdRow, "csKgTarget", "csKgStd"), "TARGET CS", valueOf(npdRow, "rapc"), "BOTTOM", valueOf(npdRow, "backingPaperShade"), PINK],
   ];
@@ -316,7 +316,7 @@ function drawSpecBlock(doc: jsPDF, y: number, npdRow: RowRecord) {
       cell(doc, rightX, y, 27, rowH, middleLabel, { bold: true, fill: LIGHT_GRAY, fontSize: FONT_SMALL, padding: 0.5 });
       cell(doc, rightX + 27, y, 21, rowH, middleValue, { bold: true, fontSize: FONT_SMALL });
       cell(doc, rightX + 48, y, 22, rowH, rightLabel, { bold: true, fill: CREAM, fontSize: FONT_SMALL });
-      cell(doc, rightX + 70, y, 16, rowH, "GLUED", { bold: true, fill: PINK, fontSize: FONT_SMALL });
+      cell(doc, rightX + 70, y, 16, rowH, valueOf(npdRow, "stitchingGluing") || "GLUED", { bold: true, fill: PINK, fontSize: FONT_SMALL });
       cell(doc, rightX + 86, y, 12, rowH, "Cal. Box\nWeight", { bold: true, fill: LIGHT_GRAY, fontSize: FONT_MICRO, padding: 0.4 });
       cell(doc, rightX + 98, y, 8, rowH, rightValue, { bold: true, fontSize: FONT_SMALL, padding: 0.3 });
       y += rowH;
@@ -366,7 +366,7 @@ function drawLayersAndUps(doc: jsPDF, y: number, npdRow: RowRecord) {
     ["Fluting 1     A FLUTING", valueOf(npdRow, "psF1"), valueOf(npdRow, "psF1Bf")],
     ["Backing 1     A BACKING", valueOf(npdRow, "psL2"), valueOf(npdRow, "psL2Bf")],
     ["Fluting 2     B FLUTING", valueOf(npdRow, "psF2"), valueOf(npdRow, "psF2Bf")],
-    ["Backing 2     B BACKING", "", ""],
+    ["Backing 2     B BACKING", valueOf(npdRow, "psL3"), valueOf(npdRow, "psL3Bf")],
   ];
 
   const selectedUps = Number(valueOf(npdRow, "ups", "noOfUps"));
