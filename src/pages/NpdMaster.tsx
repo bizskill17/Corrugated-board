@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, Download } from "lucide-react";
+import { Search, Download, Edit, Plus } from "lucide-react";
+import { NpdItemForm } from "../components/NpdItemForm";
 import { Spinner } from "../components/Spinner";
 import { DataSummaryTiles } from "../components/DataSummaryTiles";
 import { useAutoRefreshEffect } from "../hooks/useAutoRefresh";
@@ -60,6 +61,7 @@ export function NpdMaster() {
   const [rows, setRows] = useState<NpdRecord[]>([]);
   const lastLoadedRows = useRef<Map<string, NpdRecord>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [formRow, setFormRow] = useState<NpdRecord | "new" | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [searchInput, setSearchInput] = useState("");
@@ -289,17 +291,38 @@ export function NpdMaster() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 border-b border-black pb-4 md:flex-row md:items-center md:justify-between">
         <h2 className="text-xl font-bold text-black uppercase tracking-tight">NPD Items</h2>
-        <div className="relative w-full md:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-          <input
-            type="text"
-            placeholder="Search NPD, customer, item, PO..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full rounded border border-black py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-black"
-          />
+        <div className="flex flex-col-reverse gap-3 md:flex-row md:items-center">
+          <div className="relative w-full md:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <input
+              type="text"
+              placeholder="Search NPD, customer, item, PO..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="w-full rounded border border-black py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-black"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setFormRow("new")}
+            className="flex items-center gap-2 self-end whitespace-nowrap rounded bg-indigo-600 px-4 py-2 font-bold text-white shadow transition hover:bg-indigo-700 md:self-auto"
+          >
+            <Plus size={18} /> Add NPD Item
+          </button>
         </div>
       </div>
+
+      {formRow ? (
+        <NpdItemForm
+          key={formRow === "new" ? "new" : formRow.id}
+          row={formRow === "new" ? null : formRow}
+          onSaved={() => {
+            setFormRow(null);
+            void loadRows(false);
+          }}
+          onCancel={() => setFormRow(null)}
+        />
+      ) : null}
 
       <DataSummaryTiles
         totalRecords={total}
@@ -484,6 +507,14 @@ export function NpdMaster() {
                       })}
                       <td className="border border-black px-3 py-3 text-sm text-black align-top">
                         <div className="flex flex-col gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setFormRow(row)}
+                            className="inline-flex items-center gap-2 rounded border border-black bg-white px-3 py-2 text-xs font-bold uppercase hover:bg-slate-100"
+                          >
+                            <Edit size={14} />
+                            Edit
+                          </button>
                           <button
                             type="button"
                             onClick={() => void handleDownloadCard(row)}

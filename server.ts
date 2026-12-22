@@ -6916,6 +6916,33 @@ const createHandlers = (tableName: string) => {
             return res.status(403).json({ error: "Opening stock must be updated through the authorized Opening editor." });
           }
           const normalizedErp = stringOrEmpty(data.erp);
+          // The Add/Edit NPD form asks for this: without it, a repeated ERP code updates the item that already has it.
+          if (data.rejectDuplicates === true) {
+            const [duplicateRows] = await db.query(
+              `SELECT itemName, erp FROM \`npd\`
+               WHERE id <> ?
+                 AND ((? <> '' AND TRIM(COALESCE(erp, '')) = ?)
+                   OR (? <> '' AND LOWER(TRIM(itemName)) = LOWER(?) AND LOWER(TRIM(COALESCE(customerName, ''))) = LOWER(?)))
+               LIMIT 1`,
+              [
+                stringOrEmpty(data.id),
+                normalizedErp,
+                normalizedErp,
+                stringOrEmpty(data.itemName),
+                stringOrEmpty(data.itemName),
+                stringOrEmpty(data.customerName),
+              ]
+            );
+            const duplicate = (duplicateRows as any[])[0];
+            if (duplicate) {
+              const sameErp = normalizedErp !== "" && stringOrEmpty(duplicate.erp) === normalizedErp;
+              return res.status(409).json({
+                error: sameErp
+                  ? `ERP code ${normalizedErp} is already used by ${stringOrEmpty(duplicate.itemName) || "another item"}.`
+                  : "This customer already has an NPD item with this name.",
+              });
+            }
+          }
           if (normalizedErp) {
             data.erp = normalizedErp;
             const currentId = String(data.id || "").trim();
