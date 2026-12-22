@@ -67,7 +67,11 @@ export function buildJobClosureStatusMap({
     let done = 0;
 
     if (uniqueRequired.length === 0) {
-      reasons.push(`No required process steps configured for Type: ${String(effectiveType || "-")}`);
+      reasons.push(
+        effectiveType
+          ? `No required process steps configured for Type: ${effectiveType}`
+          : "Box Type is not set for this item. Set it in NPD."
+      );
     }
 
     uniqueRequired.forEach((machineName) => {

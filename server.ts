@@ -5080,6 +5080,7 @@ await db.query(`
           \`flapAsPerCalculation\` TEXT,
           \`cuttingSizeAsPerCalculation\` TEXT,
           \`gsmAsPerCalculation\` TEXT,
+          \`boxTypeMandatory\` VARCHAR(10),
           \`allowInvoiceTallyEdit\` VARCHAR(10),
           \`allowInvoiceTallyEditUsers\` LONGTEXT,
           \`productionFormVisibleColumns\` LONGTEXT,
@@ -5965,6 +5966,7 @@ await db.query(`
         { table: "settings", column: "flapAsPerCalculation", type: "TEXT" },
         { table: "settings", column: "cuttingSizeAsPerCalculation", type: "TEXT" },
         { table: "settings", column: "gsmAsPerCalculation", type: "TEXT" },
+        { table: "settings", column: "boxTypeMandatory", type: "VARCHAR(10)" },
         { table: "settings", column: "allowInvoiceTallyEdit", type: "VARCHAR(10)" },
         { table: "settings", column: "allowInvoiceTallyEditUsers", type: "LONGTEXT" },
         { table: "settings", column: "productionFormVisibleColumns", type: "LONGTEXT" },
@@ -8945,7 +8947,11 @@ app.post("/api/get-pending-job-closure", async (req, res) => {
         const blockingReasons: string[] = [];
 
         if (requiredSteps.length === 0) {
-          blockingReasons.push(`No required process steps configured for Type: ${typeName || "-"}`);
+          blockingReasons.push(
+            typeName
+              ? `No required process steps configured for Type: ${typeName}`
+              : "Box Type is not set for this item. Set it in NPD."
+          );
         }
 
         requiredSteps.forEach((stepMachineName) => {

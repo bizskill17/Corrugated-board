@@ -27,6 +27,7 @@ import { getProductionMatchingFields } from "../lib/productionMatching";
 import { buildScheduleConsumptionByScheduleId } from "../lib/productionScheduleQty";
 import { findRealizationTargetForDate, parseRealizationTargets } from "../lib/realizationTargets";
 import { calculateInternalUps } from "../lib/internalUps";
+import { isBoxTypeMandatory } from "../lib/boxTypeRule";
 
 const getJobMasterEntityName = (source: "PHP" | "PLATE") =>
   source === "PHP" ? "php_job_master" : "plate_job_master";
@@ -401,6 +402,8 @@ export function ProductionForm() {
   );
 
   const currentQty = Number(formData.qty || 0);
+  const isBoxTypeMissing = Boolean(selectedItem) && !String((selectedItem as any)?.boxType || "").trim();
+  const isBlockedByBoxType = isBoxTypeMissing && isBoxTypeMandatory(settings[0]);
   const isSelectedPlateItem = isPlateItemForProductionForm(selectedOrder, selectedItem);
   const mandatoryLayerFields = getMandatoryLayerFields(Number(formData.ply)).filter((label) => showField(label));
   const missingMandatoryLayerFields = mandatoryLayerFields.filter((label) => {
@@ -752,6 +755,10 @@ export function ProductionForm() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedSchedule || !selectedOrder || !selectedItem || !formData.date) return;
+    if (isBlockedByBoxType) {
+      alert("Box Type is not set for this item. Set it in NPD before planning production.");
+      return;
+    }
     if (hasMissingMandatoryLayerFields) {
       alert(`Please fill mandatory layer fields: ${missingMandatoryLayerFields.join(", ")}.`);
       return;
@@ -785,7 +792,10 @@ export function ProductionForm() {
         updatedBy: "System User",
         updateTimestamp: timestamp,
         ...Object.fromEntries(
-          Object.entries(formData).filter(([key]) => !["date", "qty", "remarks"].includes(key))
+          Object.entries(formData)
+            .filter(([key]) => !["date", "qty", "remarks"].includes(key))
+            // Blank figures must reach the database as NULL: strict MySQL refuses "" in number columns.
+            .map(([key, value]) => [key, value === "" ? null : value])
         ),
       } as Production;
 
@@ -832,6 +842,7 @@ export function ProductionForm() {
       }
     } catch (err) {
       console.error("Failed to save production:", err);
+      alert(`The production job was not saved. ${err instanceof Error ? err.message : "Please try again."}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -877,6 +888,24 @@ export function ProductionForm() {
               <InfoTile label="ERP Code" value={selectedOrder.erpCode || "-"} />
               <InfoTile label="Order Qty" value={`${selectedOrderQty}${selectedItem?.uom ? ` ${selectedItem.uom}` : ""}`} />
               <InfoTile label="Balance Order Qty" value={`${balanceOrderQty}${selectedItem?.uom ? ` ${selectedItem.uom}` : ""}`} />
+            </div>
+          )}
+          {isBlockedByBoxType && (
+            <div role="alert" className="rounded border border-black bg-red-100 p-3 text-sm font-bold text-red-700">
+              Box Type is not set for this item. Set it in NPD before planning production.
+            </div>
+          )}
+          {isBoxTypeMissing && !isBlockedByBoxType && (
+            <div role="status" className="rounded border border-black bg-amber-100 p-3 text-sm text-black">
+              <p className="font-bold">Box Type is not set for this item. You can still save this job.</p>
+              <p>
+                Paper required, top and liner paper weight, total job weight and liner required will be blank
+                {cuttingSizeFormulaMode === CUTTING_SIZE_FORMULA_MODE.typeBased
+                  ? ", and so will cutting size, sheet weight and realization"
+                  : ""}
+                . They are saved with the job and do not fill in later, so set the Box Type in NPD first if you need them.
+                The job also needs a Box Type before it shows in the machine queues or can be closed.
+              </p>
             </div>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -1138,6 +1167,7 @@ export function ProductionForm() {
               type="submit"
               disabled={
                 isSubmitting ||
+                isBlockedByBoxType ||
                 !selectedSchedule ||
                 !formData.date ||
                 currentQty <= 0 ||

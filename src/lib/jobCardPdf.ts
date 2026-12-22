@@ -470,7 +470,7 @@ export async function downloadJobCardPdf({ production, schedule, order, company,
   cell(doc, c1 + 66, y, 28, 6, "JOB NO.", { fill: LIGHT_ORANGE, bold: true, align: "left" });
   cell(doc, c1 + 94, y, 38, 6, jobNo, { bold: true });
   cell(doc, c1 + 132, y, 44, 6, "Box Type", { fill: LIGHT_ORANGE, bold: true });
-  cell(doc, c1 + 176, y, 20, 6, boxType || "REGULAR", { bold: true, fontSize: 7 });
+  cell(doc, c1 + 176, y, 20, 6, boxType || "NOT SET", { bold: true, fontSize: 7 });
   y += 6;
   cell(doc, c1, y, 38, 6, "Lot No.", { fill: LIGHT_ORANGE, bold: true, align: "left" });
   cell(doc, c1 + 38, y, 28, 6, firstValue((production as any).lotNo));
