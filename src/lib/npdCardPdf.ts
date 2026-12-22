@@ -229,17 +229,18 @@ async function drawHeader(doc: jsPDF, npdRow: RowRecord, setting?: Setting | nul
 
   cell(doc, SHEET_X, y, 39, 28, `FILE NO.-\n${formatValue(npdRow.erp)}`, { bold: true, align: "left", fontSize: FONT_BODY_12PX, padding: 1.3 });
   cell(doc, SHEET_X + 39, y, 68, 28, "", { fill: WHITE });
+  const organizationName = setting?.organizationName?.trim() || "";
+  const shortName = setting?.organizationShortName?.trim() || "";
   const hasLogo = await drawOrganizationLogo(doc, setting, SHEET_X + 55, y + 2, 36, 14);
   if (!hasLogo) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(FONT_HEADING_14PX);
     doc.setTextColor(140, 120, 35);
-    doc.text("L", SHEET_X + 73, y + 14, { align: "center" });
+    doc.text(organizationName.charAt(0).toUpperCase(), SHEET_X + 73, y + 14, { align: "center" });
   }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(FONT_SMALL);
   doc.setTextColor(0);
-  const organizationName = setting?.organizationName?.trim() || "";
   if (organizationName) {
     // The name cell is 68mm wide: shrink long names, then wrap to two lines if they still do not fit.
     let nameFontSize = FONT_SMALL;
@@ -261,7 +262,7 @@ async function drawHeader(doc: jsPDF, npdRow: RowRecord, setting?: Setting | nul
   cell(doc, SHEET_X + 131, y2, 65, 8, new Date().toLocaleDateString("en-GB"), { bold: true, fontSize: FONT_BODY_12PX });
 
   const y3 = y2 + 8;
-  cell(doc, SHEET_X, y3, 55, 5, "Doc.No. L.N./NPD/", { align: "left", fontSize: FONT_MICRO, padding: 0.7 });
+  cell(doc, SHEET_X, y3, 55, 5, `Doc.No. ${shortName ? `${shortName}/` : ""}NPD/`, { align: "left", fontSize: FONT_MICRO, padding: 0.7 });
   linkCell(doc, SHEET_X + 55, y3, 86, 5, valueOf(npdRow, "url", "URL", "link", "driveLink"));
   cell(doc, SHEET_X + 141, y3, 55, 5, "Rev.No./Date - 01/25.02.26", { align: "right", fontSize: FONT_MICRO, padding: 0.7 });
   return y3 + 5;

@@ -1584,7 +1584,7 @@ export function SettingsPage() {
                 disabled={loading || saving}
                 className="border-2 border-black rounded p-2 text-black focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm bg-white"
               />
-              <p className="text-xs text-slate-600">Used in the Conversion Cost report and in the notes on Tally entries.</p>
+              <p className="text-xs text-slate-600">Used in the NPD card document number, the Conversion Cost report and the notes on Tally entries.</p>
             </div>
 
             <div className="flex flex-col space-y-2">
