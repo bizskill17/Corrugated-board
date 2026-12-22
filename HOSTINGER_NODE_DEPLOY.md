@@ -49,4 +49,4 @@ Add these in Hostinger Node.js app environment variables:
   - `dist/` for the frontend
   - `server.js` for the Express backend runtime
 - `server.ts` reads `process.env.PORT`, so Hostinger can assign the runtime port.
-- The old FTP workflow is intentionally blocked because it deploys only the frontend and breaks live data.
+- The old GitHub Actions FTP workflow was removed: it uploaded only the frontend, which breaks live data. Hostinger deploys this repository from Git on each push to `main`.
