@@ -3245,6 +3245,7 @@ async function loadAuthUserById(userId: string): Promise<AuthUser | null> {
     userId: String(row.userId || ""),
     name: String(row.name || ""),
     email: row.email ? String(row.email) : null,
+    designation: row.designation ? String(row.designation) : null,
     role: normalizeUserRole(row.role),
     status: String(row.status || "Active") === "Inactive" ? "Inactive" : "Active",
     menuAccess: normalizeMenuAccess(row.menuAccess),
