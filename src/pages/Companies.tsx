@@ -381,6 +381,17 @@ export function Companies() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-black pb-4 gap-4">
         <h2 className="text-xl font-bold text-black uppercase tracking-tight">Companies Master</h2>
+        <button
+          type="button"
+          onClick={() => {
+            resetForm();
+            setIsFormOpen(true);
+          }}
+          disabled={isSubmitting}
+          className="flex items-center gap-2 self-end rounded bg-indigo-600 px-4 py-2 font-bold text-white shadow transition hover:bg-indigo-700 disabled:opacity-50 md:self-auto"
+        >
+          <Plus size={18} /> Add Company
+        </button>
       </div>
 
       {isFormOpen && (

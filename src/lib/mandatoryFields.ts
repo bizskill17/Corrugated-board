@@ -9,7 +9,7 @@ export const mandatoryFieldsByView = {
   },
   company_form: {
     name: true,
-    gstSupplyType: true,
+    gstSupplyType: false,
   },
   supplier_form: {
     name: true,
