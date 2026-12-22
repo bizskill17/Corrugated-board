@@ -3048,7 +3048,7 @@ async function ensureIndianStatesSeed(db: mysql.Pool) {
     try {
       const response = await fetch(url, {
         headers: {
-          "User-Agent": "LNPI-ERP/1.0",
+          "User-Agent": "Corrumate/1.0",
         },
       });
       if (!response.ok) continue;
@@ -5089,6 +5089,8 @@ await db.query(`
           \`mandatoryMachinesByType\` LONGTEXT,
           \`designations\` LONGTEXT,
           \`organizationName\` VARCHAR(255),
+          \`organizationShortName\` VARCHAR(100),
+          \`tallyCompanyName\` VARCHAR(255),
           \`organizationAddress\` TEXT,
           \`organizationGstDetails\` TEXT,
           \`organizationLogo\` VARCHAR(255),
@@ -5972,6 +5974,8 @@ await db.query(`
         { table: "settings", column: "designations", type: "LONGTEXT" },
         { table: "settings", column: "poMandatoryMrrTypes", type: "LONGTEXT" },
         { table: "settings", column: "organizationName", type: "VARCHAR(255)" },
+        { table: "settings", column: "organizationShortName", type: "VARCHAR(100)" },
+        { table: "settings", column: "tallyCompanyName", type: "VARCHAR(255)" },
         { table: "settings", column: "organizationAddress", type: "TEXT" },
         { table: "settings", column: "organizationGstDetails", type: "TEXT" },
         { table: "settings", column: "organizationLogo", type: "VARCHAR(255)" },
@@ -8036,6 +8040,20 @@ app.get("/api/tally-sync-debug", (req, res) => {
     expectedMasked: maskSecret(TALLY_SYNC_SECRET),
     matches: Boolean(providedSecret) && providedSecret === TALLY_SYNC_SECRET,
   });
+});
+
+// Company names for the invoice sync scripts when they run without a direct database connection.
+app.get("/api/tally-sync/settings", tallySyncSecretGuard, async (_req, res) => {
+  try {
+    const db = await getPool();
+    if (!db) return res.status(500).json({ error: "DB connection not available" });
+    const [rows] = await db.query("SELECT `tallyCompanyName` FROM `settings` LIMIT 1");
+    const row = (rows as any[])[0] || {};
+    return res.json({ tallyCompanyName: String(row.tallyCompanyName || "").trim() });
+  } catch (error) {
+    console.error("[TALLY_SYNC_API] settings failed:", error);
+    return res.status(500).json({ error: (error as Error).message });
+  }
 });
 
 app.get("/api/tally-sync/pending-invoices", tallySyncSecretGuard, async (_req, res) => {

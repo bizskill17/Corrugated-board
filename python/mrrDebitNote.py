@@ -152,9 +152,8 @@ BUILTIN_DB_CONFIG = {
     "database": "u380633007_lnpidata",
 }
 BUILTIN_TALLY_URL = "http://127.0.0.1:9000"
-BUILTIN_TALLY_COMPANY = "Laxmi Narayan Packaging Industries"
 
-COMPANY_NAME = os.getenv("LNPI_TALLY_COMPANY") or os.getenv("TALLY_COMPANY") or BUILTIN_TALLY_COMPANY
+COMPANY_NAME = os.getenv("LNPI_TALLY_COMPANY") or os.getenv("TALLY_COMPANY") or ""
 TALLY_ACTION = os.getenv("LNPI_TALLY_ACTION", "Create")
 DEFAULT_PURCHASE_RETURN_LEDGER = os.getenv("LNPI_DEBIT_PURCHASE_LEDGER", "Purchase Return")
 DEFAULT_CGST_LEDGER = os.getenv("LNPI_CGST_LEDGER", "Input CGST")
@@ -283,6 +282,25 @@ def get_db_connection():
         raise RuntimeError(
             f"Cannot connect Hostinger MySQL {config['host']}:{config['port']} DB={config['database']} USER={config['user']}. Error: {error}"
         ) from error
+
+
+_COMPANY_SETTINGS: dict[str, Any] | None = None
+
+
+def get_company_setting(column: str) -> str:
+    """Company name from the app: Master > Settings > Organization Details. Blank when not set."""
+    global _COMPANY_SETTINGS
+    if _COMPANY_SETTINGS is None:
+        conn = get_db_connection()
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # SELECT * so a database without the newer columns reads as blank instead of failing.
+            cursor.execute("SELECT * FROM `settings` LIMIT 1")
+            _COMPANY_SETTINGS = cursor.fetchone() or {}
+            cursor.close()
+        finally:
+            conn.close()
+    return str(_COMPANY_SETTINGS.get(column) or "").strip()
 
 
 def parse_lines(raw_lines: Any) -> list[dict[str, Any]]:
@@ -878,6 +896,14 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Print XML only; do not post to Tally or update DB")
     parser.add_argument("--mark-posted", action="store_true", help="Deprecated; successful posts always update material_in.debitTallySync")
     args = parser.parse_args()
+
+    global COMPANY_NAME
+    COMPANY_NAME = COMPANY_NAME.strip() or get_company_setting("tallyCompanyName")
+    if not COMPANY_NAME:
+        raise RuntimeError(
+            "Tally company name is not set. Fill in 'Company Name in Tally' in the app under "
+            "Master > Settings > Organization Details, then run this again."
+        )
 
     conn = get_db_connection()
     try:

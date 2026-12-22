@@ -345,7 +345,7 @@ const jobCardMappings: JobCardMapping[] = [
     field: "Organization Name",
     source: "settings",
     key: "settings.organizationName",
-    notes: "Uses organizationName from settings; default is LAXMI NARAYAN PACKAGING INDUSTRIES.",
+    notes: "Uses organizationName from settings; blank when it is not set.",
   },
   {
     field: "Created By",

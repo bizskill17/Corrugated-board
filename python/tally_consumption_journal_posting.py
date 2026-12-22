@@ -987,6 +987,30 @@ def get_db_connection():
     return mysql.connector.connect(**DB_CONFIG)
 
 
+_COMPANY_SETTINGS: dict[str, Any] | None = None
+
+
+def get_company_setting(column: str) -> str:
+    """Company name from the app: Master > Settings > Organization Details. Blank when not set."""
+    global _COMPANY_SETTINGS
+    if _COMPANY_SETTINGS is None:
+        conn = get_db_connection()
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # SELECT * so a database without the newer columns reads as blank instead of failing.
+            cursor.execute("SELECT * FROM `settings` LIMIT 1")
+            _COMPANY_SETTINGS = cursor.fetchone() or {}
+            cursor.close()
+        finally:
+            conn.close()
+    return str(_COMPANY_SETTINGS.get(column) or "").strip()
+
+
+def import_source(label: str) -> str:
+    """Start of the Tally narration, e.g. "Imported from ABC MRR 123"."""
+    return " ".join(part for part in ("Imported from", get_company_setting("organizationShortName"), label) if part)
+
+
 def is_non_job_issue(issue_type: Any) -> bool:
     normalized = str(issue_type or "").strip().lower()
     return normalized in ("without job", "withoutjob", "without_job", "general")
@@ -1190,7 +1214,7 @@ def format_amount(amount: float) -> str:
 def build_consumption_journal_xml(company_name: str | None, context: dict[str, Any]) -> str:
     issue = context["issue"]
     narration = (
-        f"Imported from LNPI Non-Job Issue {context['referenceNo']} | "
+        f"{import_source('Non-Job Issue ' + str(context['referenceNo']))} | "
         f"Type {issue.get('issueType') or 'Without Job'}"
     )
     if str(issue.get("remarks") or "").strip():

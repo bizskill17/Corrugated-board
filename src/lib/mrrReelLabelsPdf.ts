@@ -125,7 +125,7 @@ export async function downloadMrrReelLabelsPdf({
     }
   }
 
-  const organizationName = firstNonEmpty(setting?.organizationName, "LAXMI NARAYAN GROUP");
+  const organizationName = String(setting?.organizationName || "").trim();
 
   const drawLabelA4 = async (row: (typeof labels)[number], slotX: number, slotY: number, slotW: number, slotH: number) => {
     const pageMargin = 10;
@@ -187,7 +187,7 @@ export async function downloadMrrReelLabelsPdf({
       yTop += logoH + 4;
     }
 
-    const orgTitle = toTitleCase(organizationName);
+    const orgTitle = organizationName.toUpperCase();
     let titleFontSize = titleSize;
     let titleCharSpace = orgTitle.length > 24 ? 0.2 : 0.5;
     const titleMaxWidth = contentW - 4;
@@ -337,7 +337,7 @@ export async function downloadMrrReelLabelsPdf({
       doc.addImage(logoDataUrl, "PNG", contentX, y, logoW, logoH, undefined, "FAST");
     }
 
-    const orgTitle = toTitleCase(organizationName);
+    const orgTitle = organizationName.toUpperCase();
     let titleFontSize = 22;
     const titleMaxWidth = titleW;
     doc.setFont("helvetica", "bold");

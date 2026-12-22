@@ -399,6 +399,30 @@ def get_db_connection():
         ) from error
 
 
+_COMPANY_SETTINGS: dict[str, Any] | None = None
+
+
+def get_company_setting(column: str) -> str:
+    """Company name from the app: Master > Settings > Organization Details. Blank when not set."""
+    global _COMPANY_SETTINGS
+    if _COMPANY_SETTINGS is None:
+        conn = get_db_connection()
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # SELECT * so a database without the newer columns reads as blank instead of failing.
+            cursor.execute("SELECT * FROM `settings` LIMIT 1")
+            _COMPANY_SETTINGS = cursor.fetchone() or {}
+            cursor.close()
+        finally:
+            conn.close()
+    return str(_COMPANY_SETTINGS.get(column) or "").strip()
+
+
+def import_source(label: str) -> str:
+    """Start of the Tally narration, e.g. "Imported from ABC MRR 123"."""
+    return " ".join(part for part in ("Imported from", get_company_setting("organizationShortName"), label) if part)
+
+
 def ensure_db_connection(conn):
     try:
         conn.ping(reconnect=True, attempts=3, delay=2)
@@ -458,7 +482,7 @@ def get_supplier_name(conn, supplier_id: str, mrr_type: str) -> tuple[str, str]:
     raise RuntimeError(
         f"Party ledger name is missing for supplierId={supplier_id}. "
         f"Checked both suppliers and companies tables. "
-        f"Create the ledger in Tally under '{group_hint}' and keep the same name in LNPI master."
+        f"Create the ledger in Tally under '{group_hint}' and keep the same name in the app master."
     )
 
 
@@ -734,7 +758,7 @@ def find_duplicate_voucher(
         from_date=from_date,
         to_date=to_date,
     )
-    target_narration = f"Imported from LNPI MRR {transaction_no} | Type: {mrr_type}".strip()
+    target_narration = f"{import_source(f'MRR {transaction_no}')} | Type: {mrr_type}".strip()
     normalized_target_narration = normalize_lookup_key(target_narration)
     normalized_transaction_no = normalize_lookup_key(transaction_no)
     normalized_target_reference = normalize_lookup_key(invoice_no)
@@ -1238,26 +1262,26 @@ def create_tally_stock_item(company_name: str | None, item_name: str, stock_grou
 
 
 def ensure_tally_stock_item_exists(company_name: str | None, item_name: str, mrr_type: str, unit_name: Any) -> str:
-    normalized_lnpi_unit = normalize_tally_unit_name(unit_name)
+    normalized_app_unit = normalize_tally_unit_name(unit_name)
     exists_in_tally, tally_base_unit = query_tally_stock_item(item_name, company_name)
     if exists_in_tally:
         if tally_base_unit and not is_not_applicable_unit(tally_base_unit):
             normalized_tally_unit = normalize_tally_unit_name(tally_base_unit)
-            if normalized_tally_unit != normalized_lnpi_unit:
+            if normalized_tally_unit != normalized_app_unit:
                 raise RuntimeError(
                     f"Stock item '{item_name}' exists in Tally with unit '{normalized_tally_unit}' "
-                    f"but LNPI resolved unit is '{normalized_lnpi_unit}'. Posting stopped."
+                    f"but the app resolved unit is '{normalized_app_unit}'. Posting stopped."
                 )
             LOGGER.info(
-                "Stock item '%s' already exists in Tally. Using Tally base unit '%s' instead of LNPI unit '%s'.",
+                "Stock item '%s' already exists in Tally. Using Tally base unit '%s' instead of app unit '%s'.",
                 item_name,
                 normalized_tally_unit,
-                normalized_lnpi_unit,
+                normalized_app_unit,
             )
             return normalized_tally_unit
         raise RuntimeError(
             f"Stock item '{item_name}' already exists in Tally, but its unit could not be confirmed. "
-            f"LNPI resolved unit is '{normalized_lnpi_unit}'. Posting stopped."
+            f"App resolved unit is '{normalized_app_unit}'. Posting stopped."
         )
     normalized_unit = ensure_tally_unit_exists(company_name, unit_name)
     stock_group = STOCK_GROUP_BY_MRR.get(mrr_type, "App Group")
@@ -1275,16 +1299,16 @@ def ensure_tally_stock_item_exists(company_name: str | None, item_name: str, mrr
             normalized_tally_unit = normalize_tally_unit_name(resolved_tally_unit)
             raise RuntimeError(
                 f"Stock item '{item_name}' exists in Tally with unit '{normalized_tally_unit}' "
-                f"but LNPI resolved unit is '{normalized_unit}'. Posting stopped."
+                f"but the app resolved unit is '{normalized_unit}'. Posting stopped."
             )
         raise RuntimeError(
             f"Stock item '{item_name}' exists in Tally with a different unit, but Tally's unit could not be confirmed. "
-            f"LNPI resolved unit is '{normalized_unit}'. Posting stopped."
+            f"App resolved unit is '{normalized_unit}'. Posting stopped."
         )
     if result == "Already exists" and not resolved_tally_unit:
         raise RuntimeError(
             f"Stock item '{item_name}' already exists in Tally, but its unit could not be confirmed. "
-            f"LNPI resolved unit is '{normalized_unit}'. Posting stopped."
+            f"App resolved unit is '{normalized_unit}'. Posting stopped."
         )
     final_unit = resolved_tally_unit or normalized_unit
     LOGGER.info("Stock item '%s' accepted by Tally stock-item create flow (%s)", item_name, result)
@@ -1592,7 +1616,7 @@ def build_direct_service_voucher_xml(
                 <PARTYNAME>{escape_xml(supplier_name)}</PARTYNAME>
                 <PARTYLEDGERNAME>{escape_xml(supplier_name)}</PARTYLEDGERNAME>
                 <REFERENCE>{escape_xml(invoice_no)}</REFERENCE>
-                <NARRATION>{escape_xml(f"Imported from LNPI MRR {voucher_no} | Type: Direct Service")}</NARRATION>
+                <NARRATION>{escape_xml(f"{import_source(f'MRR {voucher_no}')} | Type: Direct Service")}</NARRATION>
                 <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
                 <VCHENTRYMODE>Accounting Invoice</VCHENTRYMODE>
                 <ISINVOICE>Yes</ISINVOICE>
@@ -1659,9 +1683,9 @@ def build_purchase_voucher_xml(conn, company_name: str | None, mrr: dict[str, An
                         <VOUCHERTYPENAME>Purchase</VOUCHERTYPENAME>
                         <PARTYNAME>{escape_xml(supplier_name)}</PARTYNAME>
                         <PARTYLEDGERNAME>{escape_xml(supplier_name)}</PARTYLEDGERNAME>
-                        <BASICBUYERNAME>LAXMI NARAYAN PACKAGING INDUSTRIES</BASICBUYERNAME>
+                        <BASICBUYERNAME>{escape_xml(get_company_setting('organizationName'))}</BASICBUYERNAME>
                         <REFERENCE>{escape_xml(invoice_no)}</REFERENCE>
-                        <NARRATION>{escape_xml(f"Imported from LNPI MRR {voucher_no} | Type: {mrr_type}")}</NARRATION>
+                        <NARRATION>{escape_xml(f"{import_source(f'MRR {voucher_no}')} | Type: {mrr_type}")}</NARRATION>
                         <PERSISTEDVIEW>Invoice Voucher View</PERSISTEDVIEW>
                         <VCHENTRYMODE>Item Invoice</VCHENTRYMODE>
                         <VOUCHERTYPEORIGNAME>Purchase</VOUCHERTYPEORIGNAME>
@@ -1710,7 +1734,7 @@ def build_journal_xml(company_name: str | None, mrr: dict[str, Any], supplier_na
                         <DATE>{date_str}</DATE>
                         <VOUCHERTYPENAME>Journal</VOUCHERTYPENAME>
                         <REFERENCE>{escape_xml(invoice_no)}</REFERENCE>
-                        <NARRATION>{escape_xml(f"Imported from LNPI MRR {voucher_no} | Type: {mrr_type}")}</NARRATION>
+                        <NARRATION>{escape_xml(f"{import_source(f'MRR {voucher_no}')} | Type: {mrr_type}")}</NARRATION>
 
                         <LEDGERENTRIES.LIST>
                             <LEDGERNAME>Service Return Adjustment</LEDGERNAME>

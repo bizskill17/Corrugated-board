@@ -27,7 +27,7 @@ def load_runtime_env():
 load_runtime_env()
 
 TALLY_URL = os.getenv("TALLY_URL", "http://127.0.0.1:9004").strip()
-TALLY_COMPANY = os.getenv("TALLY_COMPANY_NAME", os.getenv("TALLY_COMPANY", "LNPI")).strip()
+TALLY_COMPANY = os.getenv("TALLY_COMPANY_NAME", os.getenv("TALLY_COMPANY", "")).strip()
 
 
 def post_to_tally(xml_data: str) -> str:
@@ -151,6 +151,9 @@ def main():
 
     group_name = sys.argv[1]
     company_name = sys.argv[2] if len(sys.argv) > 2 else TALLY_COMPANY
+    if not company_name:
+        print("Give the Tally company name as the second argument, or set TALLY_COMPANY_NAME.")
+        sys.exit(1)
 
     request_xml = build_stock_group_export_xml(group_name, company_name)
 

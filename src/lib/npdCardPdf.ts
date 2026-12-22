@@ -239,7 +239,17 @@ async function drawHeader(doc: jsPDF, npdRow: RowRecord, setting?: Setting | nul
   doc.setFont("helvetica", "bold");
   doc.setFontSize(FONT_SMALL);
   doc.setTextColor(0);
-  doc.text("LAXMINARAYAN CORRUGATED BOARDS LLP", SHEET_X + 73, y + 25, { align: "center" });
+  const organizationName = setting?.organizationName?.trim() || "";
+  if (organizationName) {
+    // The name cell is 68mm wide: shrink long names, then wrap to two lines if they still do not fit.
+    let nameFontSize = FONT_SMALL;
+    while (nameFontSize > 5.5 && doc.getTextWidth(organizationName) > 65) {
+      nameFontSize -= 0.5;
+      doc.setFontSize(nameFontSize);
+    }
+    const nameLines = (doc.splitTextToSize(organizationName, 65) as string[]).slice(0, 2);
+    doc.text(nameLines, SHEET_X + 73, y + (nameLines.length > 1 ? 23 : 25), { align: "center" });
+  }
 
   cell(doc, SHEET_X + 107, y, 23, 28, "Special\nRemarks", { bold: true, fontSize: FONT_SMALL });
   cell(doc, SHEET_X + 130, y, 66, 28, "", { fontSize: FONT_BODY_12PX });

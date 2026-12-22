@@ -494,7 +494,7 @@ export function AuditDashboard() {
             reference: entry.invoiceNo || "",
             amount: getMaterialInPurchaseAuditValue(entry),
             voucherNoKeys: [],
-            narrationKeys: cleanKeys(entry.transactionNo && `LNPI MRR ${entry.transactionNo}`),
+            narrationKeys: cleanKeys(entry.transactionNo && `Imported from * MRR ${entry.transactionNo}`),
             referenceKeys: cleanKeys(entry.invoiceNo),
           }));
       case "consumptionValue":

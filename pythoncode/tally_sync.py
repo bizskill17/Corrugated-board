@@ -37,6 +37,7 @@ DB_PASSWORD = os.getenv('DB_PASSWORD')
 DB_NAME = os.getenv('DB_NAME')
 DB_PORT = int(os.getenv('DB_PORT', '3306'))
 TALLY_URL = os.getenv('TALLY_URL', 'http://127.0.0.1:9000').strip()
+TALLY_COMPANY_NAME = os.getenv("TALLY_COMPANY_NAME", "").strip()
 ERROR_EMAIL = "bizskill17@gmail.com"
 EMAIL_SENDER = os.getenv('EMAIL_SENDER')
 EMAIL_PASSWORD = os.getenv('EMAIL_PASSWORD')
@@ -463,7 +464,7 @@ def create_or_update_item(item_name, erp_code, target_group, action="Create"):
             <REQUESTDESC>
                 <REPORTNAME>All Masters</REPORTNAME>
                 <STATICVARIABLES>
-                    <SVCURRENTCOMPANY>Laxmi Narayan Packaging Industries</SVCURRENTCOMPANY>
+                    <SVCURRENTCOMPANY>{escape(TALLY_COMPANY_NAME)}</SVCURRENTCOMPANY>
                 </STATICVARIABLES>
             </REQUESTDESC>
             <REQUESTDATA>
@@ -550,6 +551,7 @@ def response_error_message(response_text):
     return cleaned[:200] if cleaned else "Failed to import"
 
 def main():
+    global TALLY_COMPANY_NAME
     try:
         conn = mysql.connector.connect(
             host=DB_HOST,
@@ -561,6 +563,19 @@ def main():
         cursor = conn.cursor(dictionary=True)
     except Exception as e:
         log_terminal("ERROR", f"Database connection failed: {e}")
+        return
+
+    if not TALLY_COMPANY_NAME:
+        # SELECT * so a database without the newer column reads as blank instead of failing.
+        cursor.execute("SELECT * FROM `settings` LIMIT 1")
+        TALLY_COMPANY_NAME = str((cursor.fetchone() or {}).get("tallyCompanyName") or "").strip()
+    if not TALLY_COMPANY_NAME:
+        log_terminal(
+            "ERROR",
+            "Tally company name is not set. Fill in 'Company Name in Tally' in the app under "
+            "Master > Settings > Organization Details, then run this again.",
+        )
+        conn.close()
         return
 
     # STEP 1: Fetch Stock Groups for validation

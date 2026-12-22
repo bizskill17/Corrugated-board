@@ -108,7 +108,7 @@ export async function downloadReturnReelQrPdf({
     }
   }
 
-  const organizationName = firstNonEmpty(setting?.organizationName, "LAXMI NARAYAN GROUP");
+  const organizationName = String(setting?.organizationName || "").trim();
   const qrPayload = JSON.stringify({
     source: "RETURN",
     returnNo,
@@ -171,7 +171,7 @@ export async function downloadReturnReelQrPdf({
     y += logoH + 3;
   }
 
-  const orgTitle = toUpper(organizationName);
+  const orgTitle = organizationName.toUpperCase();
   let titleFontSize = titleSize;
   const titleMaxWidth = contentW - 6;
   doc.setFont("helvetica", "bold");

@@ -53,7 +53,7 @@ VOUCHER_TYPE_NAME = "Purchase"
 PURCHASE_LEDGER_NAME = "Purchase"
 DEFAULT_GODOWN_NAME = "Main Location"
 DEFAULT_BATCH_NAME = "Primary Batch"
-TALLY_COMPANY_NAME = "Laxmi Narayan Packaging Industries"
+TALLY_COMPANY_NAME = os.getenv("TALLY_COMPANY_NAME", "")
 
 invoice_no = mrr.get("invoiceNo") or mrr.get("transactionNo")
 invoice_date = format_tally_date(mrr.get("invDate") or mrr.get("date"))

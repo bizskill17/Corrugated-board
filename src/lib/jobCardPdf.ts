@@ -432,7 +432,7 @@ export async function downloadJobCardPdf({ production, schedule, order, company,
   const x = 7;
   const w = 196;
   let y = 8;
-  const orgName = firstValue(setting?.organizationName, "LAXMI NARAYAN PACKAGING INDUSTRIES");
+  const orgName = firstValue(setting?.organizationName);
   const jobNo = firstValue(production.jobCardNo, production.transactionNo);
   const partyName = firstValue(company?.name, production.companyName, item?.companyName, raw.customerName, raw.companyName, raw.company);
   const itemName = firstValue(item?.name, raw.itemName, production.itemId);

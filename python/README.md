@@ -76,6 +76,14 @@ Set these before running if your DB values differ:
 - `TALLY_URL` (default is `http://localhost:9004`)
 - `SUPPLIER_FALLBACK_LEDGER`
 
+## Company names
+
+No company name is written in the scripts. They read these from the app, under Master > Settings > Organization Details:
+
+- `Company Short Name`: used in the Tally narration, e.g. `Imported from ABC MRR 123`. If blank, the narration is `Imported from MRR 123`.
+- `Organization Name`: used as the buyer name on purchase vouchers.
+- `Company Name in Tally`: the company that the debit note and invoice scripts post to. They stop with a message if it is blank. `LNPI_TALLY_COMPANY` (debit note) or `TALLY_COMPANY_NAME` (invoices) in `.env` overrides it.
+
 ## Install
 
 ```powershell
