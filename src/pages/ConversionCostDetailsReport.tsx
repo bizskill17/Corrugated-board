@@ -14,6 +14,7 @@ import type {
   MaterialIssueReelLine,
   MaterialReturnReelLine,
   Production,
+  Setting,
 } from "../types";
 import { getCurrentFinancialYear } from "../lib/financialYear";
 import { resolveMaterialIssueRate } from "../lib/materialMovement";
@@ -213,6 +214,7 @@ export function ConversionCostDetailsReport() {
   const [materialIssues] = useData<MaterialIssue>("material-issues", []);
   const [issueLines] = useData<MaterialIssueLine>("material-issue-lines", []);
   const [materials] = useData<Material>("materials", []);
+  const [settings] = useData<Setting>("settings", []);
   const [materialIn] = useData<MaterialIn>("material-in", []);
   const [packingSlips] = useData<MaterialInPackingSlip>("material-in-packing-slips", []);
   const [issueReelLines] = useData<MaterialIssueReelLine>("material-issue-reel-lines", []);
@@ -504,7 +506,7 @@ export function ConversionCostDetailsReport() {
               <tr className="bg-cyan-100 font-black">
                 <td className="border border-gray-900 p-2">FG - WIP Opening Valuation</td>
                 <td className="border border-gray-900 p-1 text-right">{renderInputCell("fgWipOpening")}</td>
-                <td className="border border-gray-900 p-2 text-center">LNPI SALE -Purchase</td>
+                <td className="border border-gray-900 p-2 text-center">{`${settings[0]?.organizationShortName || ""} SALE - Purchase`.trim()}</td>
                 <td className="border border-gray-900 p-1 text-right">{renderInputCell("lnpiOpening")}</td>
               </tr>
               <tr className="bg-cyan-100 font-black">

@@ -183,6 +183,30 @@ def get_db_connection():
         raise RuntimeError(f"Cannot connect to MySQL at {DB_CONFIG['host']}:{DB_CONFIG['port']}: {error}") from error
 
 
+_COMPANY_SETTINGS: dict[str, Any] | None = None
+
+
+def get_company_setting(column: str) -> str:
+    """Company name from the app: Master > Settings > Organization Details. Blank when not set."""
+    global _COMPANY_SETTINGS
+    if _COMPANY_SETTINGS is None:
+        conn = get_db_connection()
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # SELECT * so a database without the newer columns reads as blank instead of failing.
+            cursor.execute("SELECT * FROM `settings` LIMIT 1")
+            _COMPANY_SETTINGS = cursor.fetchone() or {}
+            cursor.close()
+        finally:
+            conn.close()
+    return str(_COMPANY_SETTINGS.get(column) or "").strip()
+
+
+def import_source(label: str) -> str:
+    """Start of the Tally narration, e.g. "Imported from ABC MRR 123"."""
+    return " ".join(part for part in ("Imported from", get_company_setting("organizationShortName"), label) if part)
+
+
 def ensure_db_connection(conn):
     try:
         conn.ping(reconnect=True, attempts=3, delay=2)
@@ -446,7 +470,7 @@ def build_direct_service_voucher_xml(
                 </LEDGERENTRIES.LIST>"""
 
     narration = (
-        f"Imported from LNPI MRR {voucher_no} | Type: Direct Service | "
+        f"{import_source(f'MRR {voucher_no}')} | Type: Direct Service | "
         f"CONSIGNOR - {supplier_name}, INVOICE NO: {invoice_no}, "
         f"INVOICE VALUE: {gross_total:,.2f}"
     )

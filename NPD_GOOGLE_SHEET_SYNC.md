@@ -56,7 +56,7 @@ Use `D:\lnpi\scripts\npd_google_sheet_sync.gs`.
 5. Run `installSyncTriggers()` once to create the installable triggers.
 6. Run `syncNpdSheetToHostinger()` once for the initial push sync.
 7. Run `syncNpdRatesFromHostinger()` any time you want to pull latest app `Rate` values into the sheet.
-8. Optional: use the `LNPI Sync` menu to run manual rate syncs or reinstall the 30-minute rate trigger.
+8. Optional: use the `Corrumate Sync` menu to run manual rate syncs or reinstall the 30-minute rate trigger.
 
 ## Notes
 

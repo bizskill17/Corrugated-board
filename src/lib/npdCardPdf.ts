@@ -229,17 +229,28 @@ async function drawHeader(doc: jsPDF, npdRow: RowRecord, setting?: Setting | nul
 
   cell(doc, SHEET_X, y, 39, 28, `FILE NO.-\n${formatValue(npdRow.erp)}`, { bold: true, align: "left", fontSize: FONT_BODY_12PX, padding: 1.3 });
   cell(doc, SHEET_X + 39, y, 68, 28, "", { fill: WHITE });
+  const organizationName = setting?.organizationName?.trim() || "";
+  const shortName = setting?.organizationShortName?.trim() || "";
   const hasLogo = await drawOrganizationLogo(doc, setting, SHEET_X + 55, y + 2, 36, 14);
   if (!hasLogo) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(FONT_HEADING_14PX);
     doc.setTextColor(140, 120, 35);
-    doc.text("L", SHEET_X + 73, y + 14, { align: "center" });
+    doc.text(organizationName.charAt(0).toUpperCase(), SHEET_X + 73, y + 14, { align: "center" });
   }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(FONT_SMALL);
   doc.setTextColor(0);
-  doc.text("LAXMINARAYAN CORRUGATED BOARDS LLP", SHEET_X + 73, y + 25, { align: "center" });
+  if (organizationName) {
+    // The name cell is 68mm wide: shrink long names, then wrap to two lines if they still do not fit.
+    let nameFontSize = FONT_SMALL;
+    while (nameFontSize > 5.5 && doc.getTextWidth(organizationName) > 65) {
+      nameFontSize -= 0.5;
+      doc.setFontSize(nameFontSize);
+    }
+    const nameLines = (doc.splitTextToSize(organizationName, 65) as string[]).slice(0, 2);
+    doc.text(nameLines, SHEET_X + 73, y + (nameLines.length > 1 ? 23 : 25), { align: "center" });
+  }
 
   cell(doc, SHEET_X + 107, y, 23, 28, "Special\nRemarks", { bold: true, fontSize: FONT_SMALL });
   cell(doc, SHEET_X + 130, y, 66, 28, "", { fontSize: FONT_BODY_12PX });
@@ -251,7 +262,7 @@ async function drawHeader(doc: jsPDF, npdRow: RowRecord, setting?: Setting | nul
   cell(doc, SHEET_X + 131, y2, 65, 8, new Date().toLocaleDateString("en-GB"), { bold: true, fontSize: FONT_BODY_12PX });
 
   const y3 = y2 + 8;
-  cell(doc, SHEET_X, y3, 55, 5, "Doc.No. L.N./NPD/", { align: "left", fontSize: FONT_MICRO, padding: 0.7 });
+  cell(doc, SHEET_X, y3, 55, 5, `Doc.No. ${shortName ? `${shortName}/` : ""}NPD/`, { align: "left", fontSize: FONT_MICRO, padding: 0.7 });
   linkCell(doc, SHEET_X + 55, y3, 86, 5, valueOf(npdRow, "url", "URL", "link", "driveLink"));
   cell(doc, SHEET_X + 141, y3, 55, 5, "Rev.No./Date - 01/25.02.26", { align: "right", fontSize: FONT_MICRO, padding: 0.7 });
   return y3 + 5;

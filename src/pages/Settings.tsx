@@ -354,6 +354,8 @@ export function SettingsPage() {
   const [newDesignation, setNewDesignation] = useState("");
   const [organizationDraft, setOrganizationDraft] = useState({
     organizationName: "",
+    organizationShortName: "",
+    tallyCompanyName: "",
     organizationAddress: "",
     organizationGstDetails: "",
     organizationLogo: "",
@@ -500,6 +502,8 @@ export function SettingsPage() {
   const organizationValues = useMemo(
     () => ({
       organizationName: currentSetting?.organizationName || "",
+      organizationShortName: currentSetting?.organizationShortName || "",
+      tallyCompanyName: currentSetting?.tallyCompanyName || "",
       organizationAddress: currentSetting?.organizationAddress || "",
       organizationGstDetails: currentSetting?.organizationGstDetails || "",
       organizationLogo: currentSetting?.organizationLogo || "",
@@ -509,6 +513,8 @@ export function SettingsPage() {
       currentSetting?.organizationGstDetails,
       currentSetting?.organizationLogo,
       currentSetting?.organizationName,
+      currentSetting?.organizationShortName,
+      currentSetting?.tallyCompanyName,
     ]
   );
 
@@ -520,6 +526,8 @@ export function SettingsPage() {
     () =>
       Boolean(
         organizationDraft.organizationName.trim() ||
+        organizationDraft.organizationShortName.trim() ||
+        organizationDraft.tallyCompanyName.trim() ||
         organizationDraft.organizationAddress.trim() ||
         organizationDraft.organizationGstDetails.trim() ||
         organizationDraft.organizationLogo
@@ -530,6 +538,8 @@ export function SettingsPage() {
   const hasOrganizationChanges = useMemo(
     () =>
       organizationDraft.organizationName !== organizationValues.organizationName ||
+      organizationDraft.organizationShortName !== organizationValues.organizationShortName ||
+      organizationDraft.tallyCompanyName !== organizationValues.tallyCompanyName ||
       organizationDraft.organizationAddress !== organizationValues.organizationAddress ||
       organizationDraft.organizationGstDetails !== organizationValues.organizationGstDetails ||
       organizationDraft.organizationLogo !== organizationValues.organizationLogo,
@@ -709,6 +719,8 @@ export function SettingsPage() {
         mandatoryMachinesByType: currentSetting?.mandatoryMachinesByType || JSON.stringify({}),
         designations: currentSetting?.designations || JSON.stringify([]),
         organizationName: currentSetting?.organizationName || "",
+        organizationShortName: currentSetting?.organizationShortName || "",
+        tallyCompanyName: currentSetting?.tallyCompanyName || "",
         organizationAddress: currentSetting?.organizationAddress || "",
         organizationGstDetails: currentSetting?.organizationGstDetails || "",
         organizationLogo: currentSetting?.organizationLogo || "",
@@ -770,7 +782,9 @@ export function SettingsPage() {
   const handleOrganizationSave = async () => {
     if (!hasOrganizationContent || !hasOrganizationChanges) return;
     await handleChange({
-      organizationName: organizationDraft.organizationName,
+      organizationName: organizationDraft.organizationName.trim(),
+      organizationShortName: organizationDraft.organizationShortName.trim(),
+      tallyCompanyName: organizationDraft.tallyCompanyName.trim(),
       organizationAddress: organizationDraft.organizationAddress,
       organizationGstDetails: organizationDraft.organizationGstDetails,
       organizationLogo: organizationDraft.organizationLogo,
@@ -1183,7 +1197,7 @@ export function SettingsPage() {
             <div>
               <h3 className="text-sm font-black uppercase text-slate-600 mb-2">Invoice Number Series</h3>
               <p className="text-sm text-black leading-6">
-                Configure FY-wise invoice numbering format like <span className="font-bold">LNPI/26-27/00289</span>.
+                Configure FY-wise invoice numbering format like <span className="font-bold">{currentSetting?.organizationShortName || "ABC"}/26-27/00289</span>.
               </p>
             </div>
 
@@ -1227,7 +1241,7 @@ export function SettingsPage() {
                             value={row.prefix}
                             onChange={(e) => setInvoiceSeriesDraft((prev) => prev.map((r, i) => (i === idx ? { ...r, prefix: e.target.value.toUpperCase() } : r)))}
                             disabled={loading || saving}
-                            placeholder="LNPI"
+                            placeholder={currentSetting?.organizationShortName || "ABC"}
                             className="w-full border border-black rounded px-2 py-1 text-sm font-semibold text-black outline-none bg-white"
                           />
                         </td>
@@ -1539,7 +1553,7 @@ export function SettingsPage() {
           <div>
             <h3 className="text-sm font-black uppercase text-slate-600 mb-2">Organization Details</h3>
             <p className="text-sm text-black leading-6">
-              These details can be used as the centered header section in generated PDFs such as indent documents.
+              These details are used as the header in generated PDFs, and as the company name on job cards, NPD cards, labels, reports and Tally entries.
             </p>
           </div>
 
@@ -1556,6 +1570,36 @@ export function SettingsPage() {
                 disabled={loading || saving}
                 className="border-2 border-black rounded p-2 text-black focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm bg-white"
               />
+            </div>
+
+            <div className="flex flex-col space-y-2">
+              <label htmlFor="organizationShortName" className="text-xs font-black uppercase tracking-wide text-black">
+                Company Short Name
+              </label>
+              <input
+                id="organizationShortName"
+                type="text"
+                value={organizationDraft.organizationShortName}
+                onChange={(e) => setOrganizationDraft((prev) => ({ ...prev, organizationShortName: e.target.value }))}
+                disabled={loading || saving}
+                className="border-2 border-black rounded p-2 text-black focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm bg-white"
+              />
+              <p className="text-xs text-slate-600">Used in the NPD card document number, the Conversion Cost report and the notes on Tally entries.</p>
+            </div>
+
+            <div className="flex flex-col space-y-2">
+              <label htmlFor="tallyCompanyName" className="text-xs font-black uppercase tracking-wide text-black">
+                Company Name in Tally
+              </label>
+              <input
+                id="tallyCompanyName"
+                type="text"
+                value={organizationDraft.tallyCompanyName}
+                onChange={(e) => setOrganizationDraft((prev) => ({ ...prev, tallyCompanyName: e.target.value }))}
+                disabled={loading || saving}
+                className="border-2 border-black rounded p-2 text-black focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm bg-white"
+              />
+              <p className="text-xs text-slate-600">Type it exactly as it appears in Tally. The invoice sync posts to this company.</p>
             </div>
 
             <div className="flex flex-col space-y-2 md:col-span-2">

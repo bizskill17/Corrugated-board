@@ -796,15 +796,15 @@ function installRateSyncTrigger() {
 
 function onOpen() {
   const menu = SpreadsheetApp.getUi()
-    .createMenu('LNPI Sync')
-    .addItem('Sync NPD to LNPI', 'syncNpdSheetToHostinger')
-    .addItem('Sync Companies to LNPI', 'syncCompaniesSheetToHostinger');
+    .createMenu('Corrumate Sync')
+    .addItem('Sync NPD to Corrumate', 'syncNpdSheetToHostinger')
+    .addItem('Sync Companies to Corrumate', 'syncCompaniesSheetToHostinger');
 
   if (typeof syncPhpItemMasterSheetToHostinger === 'function') {
-    menu.addItem('Sync PHP Item Master to LNPI', 'syncPhpItemMasterSheetToHostinger');
+    menu.addItem('Sync PHP Item Master to Corrumate', 'syncPhpItemMasterSheetToHostinger');
   }
   if (typeof syncPlateItemMasterSheetToHostinger === 'function') {
-    menu.addItem('Sync Plate Item Master to LNPI', 'syncPlateItemMasterSheetToHostinger');
+    menu.addItem('Sync Plate Item Master to Corrumate', 'syncPlateItemMasterSheetToHostinger');
   }
 
   menu

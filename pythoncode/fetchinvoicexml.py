@@ -1,3 +1,5 @@
+import sys
+
 import requests
 
 # Point this to your runtime port (from your second script: 9004)
@@ -45,4 +47,7 @@ def fetch_raw_tally_invoice_schema(invoice_number):
 
 if __name__ == "__main__":
     # Run against an existing voucher that you manually typed inside Tally
-    fetch_raw_tally_invoice_schema("LNPI/26-27/00325")
+    if len(sys.argv) < 2:
+        print("Usage: python fetchinvoicexml.py <invoice number>")
+        sys.exit(1)
+    fetch_raw_tally_invoice_schema(sys.argv[1])

@@ -321,7 +321,7 @@ def resolve_loading_context(conn, source: str, slip: dict[str, Any]) -> dict[str
 def build_consumption_journal_xml(company_name: str | None, context: dict[str, Any]) -> str:
     config = context["config"]
     narration_parts = [
-        f"Imported from LNPI {config['voucherType']}",
+        base.import_source(config["voucherType"]),
         f"FG Slip {context['parentFgSlipNo']}",
         context['companyName'] or "Company blank",
     ]

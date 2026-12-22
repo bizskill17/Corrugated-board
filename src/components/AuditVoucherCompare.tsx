@@ -15,7 +15,7 @@ export type AppVoucherRow = {
   amount: number | null;
   /** Tally voucher numbers this record may have been posted under. */
   voucherNoKeys: string[];
-  /** Phrases our posting scripts write into the Tally narration, e.g. "LNPI MRR 123". */
+  /** Phrases our posting scripts write into the Tally narration, e.g. "Imported from * MRR 123". " * " stands for any company short name, or none. */
   narrationKeys: string[];
   /** Values our posting scripts write into the Tally REFERENCE field. */
   referenceKeys: string[];
@@ -75,7 +75,8 @@ function escapeRegExp(value: string) {
 function narrationHasPhrase(text: string, phrase: string) {
   const normalizedPhrase = normalizeKey(phrase);
   if (!normalizedPhrase) return false;
-  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(normalizedPhrase)}($|[^a-z0-9/-])`).test(normalizeKey(text));
+  const pattern = normalizedPhrase.split(" * ").map(escapeRegExp).join(" (?:[^|]{1,100} )?");
+  return new RegExp(`(^|[^a-z0-9])${pattern}($|[^a-z0-9/-])`).test(normalizeKey(text));
 }
 
 function getFinancialYearStart(today = new Date()) {

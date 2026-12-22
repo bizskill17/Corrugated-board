@@ -1191,6 +1191,8 @@ export interface Setting {
   mandatoryMachinesByType?: string;
   designations?: string;
   organizationName?: string;
+  organizationShortName?: string;
+  tallyCompanyName?: string;
   organizationAddress?: string;
   organizationGstDetails?: string;
   organizationLogo?: string;

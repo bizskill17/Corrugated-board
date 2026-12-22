@@ -77,7 +77,7 @@ DB_CONFIG = {
 }
 
 TALLY_URL = "http://127.0.0.1:9004"
-TALLY_COMPANY_NAME = os.getenv("TALLY_COMPANY_NAME", "Laxmi Narayan Packaging Industries")
+TALLY_COMPANY_NAME = os.getenv("TALLY_COMPANY_NAME", "").strip()
 VOUCHER_TYPE_NAME = os.getenv("SALES_VOUCHER_TYPE_NAME", "Sales")
 SALES_LEDGER_NAME = os.getenv("SALES_LEDGER_NAME", "Sales")
 SALES_5_LEDGER_NAME = os.getenv("SALES_5_LEDGER_NAME", "SALES 5%")
@@ -2726,12 +2726,35 @@ def update_invoice_tally_status(
     )
 
 
+def load_tally_company_name(conn):
+    """Use TALLY_COMPANY_NAME from the environment, else the name saved in the app's Settings."""
+    global TALLY_COMPANY_NAME
+    if TALLY_COMPANY_NAME:
+        return
+    if conn is None and use_tally_sync_api():
+        settings = call_tally_sync_api("GET", "/api/tally-sync/settings") or {}
+    else:
+        cursor = get_db_cursor(conn, dictionary=True)
+        # SELECT * so a database without the newer column reads as blank instead of failing.
+        cursor.execute("SELECT * FROM `settings` LIMIT 1")
+        settings = cursor.fetchone() or {}
+        cursor.close()
+    TALLY_COMPANY_NAME = str(settings.get("tallyCompanyName") or "").strip()
+    if not TALLY_COMPANY_NAME:
+        raise RuntimeError(
+            "Tally company name is not set. Fill in 'Company Name in Tally' in the app under "
+            "Master > Settings > Organization Details, then run this again."
+        )
+
+
 def sync_invoices_to_tally():
     conn = None
     run_had_issue = False
     final_issue_message = ""
 
     selected_mode = "API" if use_tally_sync_api() else "DATABASE"
+    load_tally_company_name(conn)
+
     print("==========================================")
     print(f"Data connection mode: {selected_mode}")
     print(f"Runtime folder: {get_runtime_base_dir()}")

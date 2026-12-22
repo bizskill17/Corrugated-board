@@ -703,6 +703,30 @@ def get_db_connection():
         ) from error
 
 
+_COMPANY_SETTINGS: dict[str, Any] | None = None
+
+
+def get_company_setting(column: str) -> str:
+    """Company name from the app: Master > Settings > Organization Details. Blank when not set."""
+    global _COMPANY_SETTINGS
+    if _COMPANY_SETTINGS is None:
+        conn = get_db_connection()
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # SELECT * so a database without the newer columns reads as blank instead of failing.
+            cursor.execute("SELECT * FROM `settings` LIMIT 1")
+            _COMPANY_SETTINGS = cursor.fetchone() or {}
+            cursor.close()
+        finally:
+            conn.close()
+    return str(_COMPANY_SETTINGS.get(column) or "").strip()
+
+
+def import_source(label: str) -> str:
+    """Start of the Tally narration, e.g. "Imported from ABC MRR 123"."""
+    return " ".join(part for part in ("Imported from", get_company_setting("organizationShortName"), label) if part)
+
+
 def get_tally_groups() -> set[str]:
     xml_text = """
     <ENVELOPE>
@@ -2142,7 +2166,7 @@ def has_valid_tally_unit(unit_name: str) -> bool:
 def build_manufacturing_journal_xml(company_name: str | None, job: dict[str, Any]) -> str:
     production = job["production"]
     narration = (
-        f"Imported from LNPI Job {production.get('transactionNo')} | "
+        f"{import_source('Job ' + str(production.get('transactionNo')))} | "
         f"FG {job['fgName']} | FFG Qty {job['fgQty']}"
     )
 
