@@ -675,6 +675,77 @@ def parse_voucher_total(xml_text: str) -> tuple[float, int]:
     return round_money(total), count
 
 
+def format_tally_date(value: str) -> str:
+    text = str(value or "").strip()
+    if re.fullmatch(r"\d{8}", text):
+        return f"{text[0:4]}-{text[4:6]}-{text[6:8]}"
+    return text
+
+
+def parse_voucher_list(xml_text: str, voucher_type: str) -> list[dict[str, Any]]:
+    """Return one row per Tally voucher with the fields needed for a side-by-side audit."""
+    cleaned = clean_tally_xml(xml_text)
+    if not cleaned:
+        return []
+    tally_error = tally_response_error(cleaned)
+    if tally_error:
+        raise ValueError(f"Tally returned an error: {tally_error}")
+    try:
+        root = ET.fromstring(cleaned)
+    except ET.ParseError as error:
+        preview = re.sub(r"\s+", " ", cleaned[:300]).strip()
+        raise ValueError(f"Unable to parse Tally XML response: {error}. Response preview: {preview}") from error
+
+    rows: list[dict[str, Any]] = []
+    for voucher in root.iter():
+        tag = voucher.tag.split("}", 1)[-1].upper()
+        if tag != "VOUCHER":
+            continue
+        if is_truthy_tally_flag(child_text(voucher, ("ISCANCELLED", "CANCELLED"))):
+            continue
+        if is_truthy_tally_flag(child_text(voucher, ("ISOPTIONAL", "OPTIONAL"))):
+            continue
+        rows.append(
+            {
+                "voucherType": child_text(voucher, ("VOUCHERTYPENAME",)) or voucher.get("VCHTYPE") or voucher_type,
+                "voucherNumber": child_text(voucher, ("VOUCHERNUMBER",)) or str(voucher.get("VOUCHERNUMBER") or ""),
+                "date": format_tally_date(child_text(voucher, ("DATE",))),
+                "reference": child_text(voucher, ("REFERENCE",)),
+                "party": child_text(voucher, ("PARTYLEDGERNAME", "PARTYNAME")),
+                "narration": child_text(voucher, ("NARRATION",)),
+                "masterId": child_text(voucher, ("MASTERID",)),
+                "guid": child_text(voucher, ("GUID",)),
+                "amount": round_money(get_voucher_amount(voucher)),
+            }
+        )
+    return rows
+
+
+def fetch_tally_voucher_list(voucher_type: str, date_from: str, date_to: str) -> dict[str, Any]:
+    if voucher_type not in VOUCHER_TYPES.values():
+        raise ValueError(f"Unsupported voucherType '{voucher_type}'. Allowed: {', '.join(VOUCHER_TYPES.values())}")
+    tally_from, tally_to = validate_date_range(date_from, date_to)
+    last_errors: list[str] = []
+    for url in build_tally_url_candidates():
+        try:
+            with requests.Session() as session:
+                response_text = post_xml_to_url(session, url, build_voucher_collection_xml(voucher_type, tally_from, tally_to))
+            vouchers = parse_voucher_list(response_text, voucher_type)
+            LOGGER.info("Fetched %s %s voucher(s) from %s for %s to %s", len(vouchers), voucher_type, url, tally_from, tally_to)
+            return {
+                "voucherType": voucher_type,
+                "dateFrom": date_from,
+                "dateTo": date_to,
+                "sourceUrl": url,
+                "fetchedAt": datetime.now().isoformat(timespec="seconds"),
+                "vouchers": vouchers,
+            }
+        except Exception as error:
+            LOGGER.warning("Tally voucher list from %s failed: %s", url, error)
+            last_errors.append(f"{url}: {error}")
+    raise RuntimeError("No Tally XML/HTTP endpoint responded. " + " | ".join(last_errors[-4:]))
+
+
 def fetch_one_voucher_type(url: str, field: str, voucher_type: str, date_from: str, date_to: str) -> tuple[str, str, float, int]:
     xml_text = build_voucher_collection_xml(voucher_type, date_from, date_to)
     with requests.Session() as session:
@@ -822,7 +893,22 @@ class Handler(BaseHTTPRequestHandler):
                 LOGGER.exception("Audit dashboard GET fetch failed: %s", error)
                 self._send_json(status_for_error(error), {"ok": False, "error": public_error_message(error)})
             return
+        if path == "/audit-dashboard/tally-vouchers":
+            try:
+                query = parse_qs(parsed_url.query)
+                voucher_type = str((query.get("voucherType") or [""])[0]).strip()
+                date_from = str((query.get("dateFrom") or [""])[0]).strip()
+                date_to = str((query.get("dateTo") or [""])[0]).strip()
+                if not voucher_type or not date_from or not date_to:
+                    raise ValueError("voucherType, dateFrom and dateTo are required.")
+                LOGGER.info("Voucher list request from %s for %s %s to %s", self.client_address[0], voucher_type, date_from, date_to)
+                self._send_json(200, {"ok": True, **fetch_tally_voucher_list(voucher_type, date_from, date_to)})
+            except Exception as error:
+                LOGGER.exception("Voucher list fetch failed: %s", error)
+                self._send_json(status_for_error(error), {"ok": False, "error": public_error_message(error)})
+            return
         self._send_json(404, {"ok": False, "error": "Not found"})
+
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         if path != "/audit-dashboard/tally-values":

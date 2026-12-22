@@ -172,4 +172,12 @@ The DB row id will be deterministic:
 audit-2026-07-24-2026-07-24
 ```
 
+List individual Tally vouchers (used by the **Compare** button on the Audit Dashboard to match each app record against its Tally voucher number):
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:8765/audit-dashboard/tally-vouchers?voucherType=Purchase&dateFrom=2026-04-01&dateTo=2026-12-22"
+```
+
+`voucherType` is one of `Purchase`, `Consumption Journal`, `Manufacturing Journal`, `Sales`, `Debit Note`. Each voucher returns its number, date, party, reference, narration, MasterID and amount. Nothing is written to the DB.
+
 If DB credentials are missing, the helper still returns Tally values but responds with `dbPersisted: false`. Tally must be open with the correct company, and XML/HTTP must be enabled on one of the configured ports.

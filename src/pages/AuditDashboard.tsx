@@ -22,6 +22,20 @@ import type {
 import { cn } from "../lib/utils";
 import { formatDate } from "../lib/serial";
 import { ExcelExport } from "../components/ExcelExport";
+import { AuditVoucherCompare, type AppVoucherRow, type AuditVoucherType } from "../components/AuditVoucherCompare";
+import type { Company } from "../types";
+
+const VOUCHER_TYPE_BY_METRIC: Partial<Record<string, AuditVoucherType>> = {
+  invoiceValue: "Purchase",
+  consumptionValue: "Consumption Journal",
+  manufacturingValue: "Manufacturing Journal",
+  saleValue: "Sales",
+  debitNote: "Debit Note",
+};
+
+function cleanKeys(...values: unknown[]) {
+  return Array.from(new Set(values.map((value) => String(value ?? "").trim()).filter(Boolean)));
+}
 
 const ALL_DATA_DATE_RANGE = { from: "", to: "" };
 const ALL_DATA_RANGE_LABEL = "All Dates";
@@ -280,6 +294,21 @@ function isProductionPostedToTally(production: Production) {
   return String(production.tallyTimestamp || "").trim() !== "";
 }
 
+function parsePostedManufacturingCost(remark?: string) {
+  const match = String(remark || "").match(/(?:^|[,;\s])Cost\s*=\s*(-?[\d,]+(?:\.\d+)?)/i);
+  if (!match) return null;
+  const value = Number(match[1].replace(/,/g, ""));
+  return Number.isFinite(value) ? value : null;
+}
+
+function getIssueLinesValue(lines: MaterialIssueLine[]) {
+  return lines.reduce((sum, line) => {
+    const savedAmount = Number(line.amount || 0);
+    if (savedAmount > 0) return sum + savedAmount;
+    return sum + Number(line.qty || 0) * Number(line.rate || 0);
+  }, 0);
+}
+
 export function AuditDashboard() {
   const [materialIn] = useData<MaterialIn>("material-in", []);
   const [materialIssues] = useData<MaterialIssue>("material-issues", []);
@@ -293,6 +322,8 @@ export function AuditDashboard() {
   const [issueReelLines] = useData<MaterialIssueReelLine>("material-issue-reel-lines", []);
   const [returnReelLines] = useData<MaterialReturnReelLine>("material-return-reel-lines", []);
   const [suppliers] = useData<Supplier>("suppliers", []);
+  const [companies] = useData<Company>("companies", []);
+  const [compareMetricKey, setCompareMetricKey] = useState<AuditMetricKey | null>(null);
   const npdItems = useNpdItems();
   const [snapshots] = useData<AuditDashboardSnapshot>("audit_dashboard_snapshots", []);
   const [tallyValues, setTallyValues] = useState<TallyValues>(getSnapshotValues());
@@ -343,12 +374,6 @@ export function AuditDashboard() {
         return sum + Number(line.qty || 0) * Number(line.rate || 0);
       }, 0);
 
-    const parsePostedManufacturingCost = (remark?: string) => {
-      const match = String(remark || "").match(/(?:^|[,;\s])Cost\s*=\s*(-?[\d,]+(?:\.\d+)?)/i);
-      if (!match) return null;
-      const value = Number(match[1].replace(/,/g, ""));
-      return Number.isFinite(value) ? value : null;
-    };
     const postedManufacturingCosts = manufacturingProductions.map((production) =>
       parsePostedManufacturingCost(production.tallyPostingRemark)
     );
@@ -449,6 +474,96 @@ export function AuditDashboard() {
 
     return baseMetrics.map((metric) => ({ ...metric, difference: roundMoney(metric.tallyValue - metric.appValue) }));
   }, [appValues, tallyValues]);
+
+  // Record-level app rows for the voucher compare panel. Filters mirror appValues above so the
+  // per-voucher list adds up to the same App Count / App Value shown in the Value Match table.
+  const appVoucherRows = useMemo<AppVoucherRow[]>(() => {
+    if (!compareMetricKey) return [];
+    const supplierName = new Map(suppliers.map((supplier) => [supplier.id, supplier.name]));
+    const companyName = new Map(companies.map((company) => [company.id, company.name]));
+
+    switch (compareMetricKey) {
+      case "invoiceValue":
+        return materialIn
+          .filter((entry) => String(entry.tallyTimestamp || "").trim() && String(entry.transactionNo || "").trim() !== "1")
+          .map((entry) => ({
+            id: entry.id,
+            appNo: `MRR ${entry.transactionNo}`,
+            date: entry.date,
+            party: supplierName.get(entry.supplierId) || "",
+            reference: entry.invoiceNo || "",
+            amount: getMaterialInPurchaseAuditValue(entry),
+            voucherNoKeys: [],
+            narrationKeys: cleanKeys(entry.transactionNo && `LNPI MRR ${entry.transactionNo}`),
+            referenceKeys: cleanKeys(entry.invoiceNo),
+          }));
+      case "consumptionValue":
+        return materialIssues
+          .filter((entry) => !hasJobNo(entry) && !isCancelledIssue(entry) && !isNotApplicableIssue(entry))
+          .map((issue) => ({
+            id: issue.id,
+            appNo: issue.consumptionTransactionNo || issue.issueNo,
+            date: issue.date,
+            party: issue.issueType || "",
+            reference: issue.issueNo || "",
+            amount: roundMoney(getIssueLinesValue(materialIssueLines.filter((line) => line.materialIssueId === issue.id))),
+            voucherNoKeys: cleanKeys(issue.tallyVoucherNo, issue.consumptionTransactionNo),
+            narrationKeys: cleanKeys(issue.issueNo && `Non-Job Issue ${issue.issueNo}`),
+            referenceKeys: cleanKeys(issue.issueNo),
+          }));
+      case "manufacturingValue":
+        return productions
+          .filter(
+            (production) =>
+              !production.cancelTimestamp &&
+              production.status !== "Cancelled" &&
+              isProductionPostedToTally(production) &&
+              Number(production.prodFromFFG || 0) > 0
+          )
+          .map((production) => ({
+            id: production.id,
+            appNo: production.transactionNo,
+            date: production.date,
+            party: "",
+            reference: production.tallyVoucherNo || "",
+            amount: parsePostedManufacturingCost(production.tallyPostingRemark),
+            voucherNoKeys: cleanKeys(production.tallyVoucherNo, production.transactionNo),
+            narrationKeys: [],
+            referenceKeys: [],
+          }));
+      case "saleValue":
+        return invoices.filter(isInvoicePostedToTally).map((invoice) => ({
+          id: invoice.id,
+          appNo: invoice.invoiceNo,
+          date: invoice.date,
+          party: companyName.get(invoice.companyId) || "",
+          reference: invoice.tallyInvNo || "",
+          amount: roundMoney(getInvoiceGrandTotal(invoice)),
+          voucherNoKeys: cleanKeys(invoice.tallyInvNo, invoice.invoiceNo),
+          narrationKeys: [],
+          referenceKeys: [],
+        }));
+      case "debitNote":
+        return materialIn
+          .filter((entry) => isDebitNotePostedToTally(entry) && roundMoney(Number(entry.debitNoteAmount || 0)) !== 0)
+          .map((entry) => ({
+            id: entry.id,
+            appNo: entry.debitNote || `MRR ${entry.transactionNo}`,
+            date: entry.debitNoteDate || entry.date,
+            party: supplierName.get(entry.supplierId) || "",
+            reference: `MRR ${entry.transactionNo}`,
+            amount: roundMoney(Number(entry.debitNoteAmount || 0)),
+            voucherNoKeys: cleanKeys(entry.debitNote),
+            narrationKeys: cleanKeys(entry.transactionNo && `Debit Note against MRR ${entry.transactionNo}`),
+            referenceKeys: cleanKeys(entry.transactionNo),
+          }));
+      default:
+        return [];
+    }
+  }, [companies, compareMetricKey, invoices, materialIn, materialIssueLines, materialIssues, productions, suppliers]);
+
+  const compareMetric = metrics.find((metric) => metric.key === compareMetricKey);
+  const compareVoucherType = compareMetricKey ? VOUCHER_TYPE_BY_METRIC[compareMetricKey] : undefined;
 
   const differenceMetrics = metrics.filter((metric) => roundMoney(metric.difference) !== 0);
   const hasDifference = differenceMetrics.length > 0;
@@ -621,6 +736,7 @@ export function AuditDashboard() {
                 <th className="px-3 py-2 text-right text-[10px] font-black uppercase tracking-[0.14em] text-slate-700">App Value</th>
                 <th className="px-3 py-2 text-right text-[10px] font-black uppercase tracking-[0.14em] text-slate-700">Difference</th>
                 <th className="px-3 py-2 text-left text-[10px] font-black uppercase tracking-[0.14em] text-slate-700">Status</th>
+                <th className="px-3 py-2 text-left text-[10px] font-black uppercase tracking-[0.14em] text-slate-700">Vouchers</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-900 bg-white">
@@ -638,6 +754,22 @@ export function AuditDashboard() {
                         {mismatched ? "Difference" : "Matched"}
                       </span>
                     </td>
+                    <td className="px-3 py-3">
+                      {VOUCHER_TYPE_BY_METRIC[metric.key] ? (
+                        <button
+                          type="button"
+                          onClick={() => setCompareMetricKey((current) => (current === metric.key ? null : metric.key))}
+                          className={cn(
+                            "rounded border-2 border-slate-900 px-2 py-1 text-[10px] font-black uppercase shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]",
+                            compareMetricKey === metric.key ? "bg-slate-900 text-white" : mismatched ? "bg-red-600 text-white" : "bg-white text-slate-900"
+                          )}
+                        >
+                          {compareMetricKey === metric.key ? "Hide" : "Compare"}
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-bold uppercase text-slate-400">See below</span>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -645,6 +777,16 @@ export function AuditDashboard() {
           </table>
         </div>
       </section>
+
+      {compareMetric && compareVoucherType ? (
+        <AuditVoucherCompare
+          key={compareMetric.key}
+          label={compareMetric.label}
+          voucherType={compareVoucherType}
+          appRows={appVoucherRows}
+          onClose={() => setCompareMetricKey(null)}
+        />
+      ) : null}
 
       <section className="overflow-hidden rounded-xl border-2 border-slate-900 bg-white shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]">
         <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 px-3 py-2 text-[11px] font-black uppercase tracking-[0.16em] text-white border-b-2 border-slate-900 flex justify-between items-center gap-3">
