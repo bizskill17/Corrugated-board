@@ -1182,6 +1182,7 @@ export interface Setting {
   flapAsPerCalculation?: string;
   cuttingSizeAsPerCalculation?: string;
   gsmAsPerCalculation?: string;
+  boxTypeMandatory?: string;
   allowInvoiceTallyEdit?: string;
   allowInvoiceTallyEditUsers?: string;
   productionFormVisibleColumns?: string;

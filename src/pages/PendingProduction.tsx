@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useData } from "../hooks/useData";
 import { useOrderItemCatalog } from "../hooks/useOrderItemCatalog";
-import { Company, Order, OrderSchedule, Production } from "../types";
+import { Company, Order, OrderSchedule, Production, Setting } from "../types";
 import { Spinner } from "../components/Spinner";
 import { Select } from "../components/Select";
 
@@ -12,6 +12,7 @@ import { DataSummaryTiles } from "../components/DataSummaryTiles";
 import { useClientPagination } from "../hooks/useClientPagination";
 import { formatDate } from "../lib/serial";
 import { normalizeOrderItemSource } from "../lib/orderItems";
+import { isBoxTypeMandatory } from "../lib/boxTypeRule";
 import { buildScheduleConsumptionByScheduleId } from "../lib/productionScheduleQty";
 
 function getPendingProductionQty(schedule: OrderSchedule, consumedQty: number) {
@@ -54,6 +55,8 @@ export function PendingProduction() {
   const [orders] = useData<Order>("orders", []);
   const { resolveOrderItem } = useOrderItemCatalog();
   const [companies] = useData<Company>("companies", []);
+  const [settings] = useData<Setting>("settings", []);
+  const boxTypeMandatory = isBoxTypeMandatory(settings[0]);
 
   const [cancelValues, setCancelValues] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -186,10 +189,8 @@ export function PendingProduction() {
     const pendingQty = getPendingProductionQty(schedule, consumedQty);
     if (pendingQty <= 0) return;
     const order = orders.find((row) => row.id === schedule.orderId);
-    const item = resolveOrderItem(order);
-    const canPlanFgJob = normalizeOrderItemSource(order?.itemSource) === "FG";
-    const boxType = canPlanFgJob ? String((item as any)?.boxType || "").trim() : "";
-    if (!boxType) return;
+    if (normalizeOrderItemSource(order?.itemSource) !== "FG") return;
+    if (boxTypeMandatory && !String((resolveOrderItem(order) as any)?.boxType || "").trim()) return;
 
     if (makeConfirmId !== schedule.id) {
       setMakeConfirmId(schedule.id);
@@ -261,7 +262,7 @@ export function PendingProduction() {
                   <td className="px-3 py-2 border border-black">{company?.name || "-"}</td>
                   <td className="px-3 py-2 border border-black whitespace-nowrap">{erpCode}</td>
                   <td className="px-3 py-2 border border-black">{item?.name || "-"}</td>
-                  <td className={`px-3 py-2 border border-black font-bold ${hasBoxType ? "text-black" : "bg-red-100 text-red-700"}`}>{boxType || "Missing"}</td>
+                  <td className={`px-3 py-2 border border-black font-bold ${hasBoxType ? "text-black" : boxTypeMandatory ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>{boxType || (boxTypeMandatory ? "Missing" : "Not set")}</td>
                   <td className="px-3 py-2 border border-black">{schedule.qty || 0}</td>
                   <td className="px-3 py-2 border border-black">{plannedQty}</td>
                   <td className="px-3 py-2 border border-black">{actualProducedQty}</td>
@@ -290,11 +291,11 @@ export function PendingProduction() {
                       </button>
                       <button
                         onClick={() => void handleMakeJob(schedule)}
-                        disabled={pendingQty <= 0 || !hasBoxType}
+                        disabled={pendingQty <= 0 || !canPlanFgJob || (boxTypeMandatory && !hasBoxType)}
                         className={`px-3 py-1 rounded font-bold disabled:opacity-50 ${
                           makeConfirmId === schedule.id ? "bg-amber-500 text-black" : "bg-yellow-400 text-black"
                         }`}
-                        title={canPlanFgJob ? (hasBoxType ? "Plan job" : "Box Type is missing in NPD. Planning is disabled.") : "Only FG orders can create production jobs."}
+                        title={canPlanFgJob ? (hasBoxType ? "Plan job" : boxTypeMandatory ? "Box Type is missing in NPD. Planning is disabled." : "Plan job. Box Type is not set in NPD, so paper required and paper weight will be blank.") : "Only FG orders can create production jobs."}
                       >
                         {makeConfirmId === schedule.id ? "Confirm?" : "Plan Job"}
                       </button>

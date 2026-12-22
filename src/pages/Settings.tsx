@@ -14,6 +14,7 @@ import { useAuth } from "../auth/AuthContext";
 import { parseRealizationTargets } from "../lib/realizationTargets";
 import { useOrderItemCatalog } from "../hooks/useOrderItemCatalog";
 import { getOrderItemSourceLabel, OrderCatalogItem } from "../lib/orderItems";
+import { isBoxTypeMandatory } from "../lib/boxTypeRule";
 
 const REEL_FORMULA_OPTIONS = [
   {
@@ -710,6 +711,7 @@ export function SettingsPage() {
         flapAsPerCalculation: currentSetting?.flapAsPerCalculation || FLAP_FORMULA_OPTIONS[0].value,
         cuttingSizeAsPerCalculation: currentSetting?.cuttingSizeAsPerCalculation || CUTTING_SIZE_FORMULA_OPTIONS[0].value,
         gsmAsPerCalculation: currentSetting?.gsmAsPerCalculation || GSM_FORMULA_OPTIONS[0].value,
+        boxTypeMandatory: isBoxTypeMandatory(currentSetting) ? "Yes" : "No",
         allowInvoiceTallyEdit: currentSetting?.allowInvoiceTallyEdit || "No",
         allowInvoiceTallyEditUsers: currentSetting?.allowInvoiceTallyEditUsers || JSON.stringify([]),
         productionFormVisibleColumns: currentSetting?.productionFormVisibleColumns || JSON.stringify(PRODUCTION_FORM_COLUMN_OPTIONS),
@@ -1456,6 +1458,27 @@ export function SettingsPage() {
             >
               {saving ? <Spinner size={18} className="text-white" /> : "Save Designations"}
             </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col space-y-2 border-b border-dashed border-black pb-5">
+          <label htmlFor="boxTypeMandatory" className="text-sm font-black uppercase text-slate-600">
+            Box Type for Production Planning
+          </label>
+          <select
+            id="boxTypeMandatory"
+            value={isBoxTypeMandatory(currentSetting) ? "Yes" : "No"}
+            onChange={(e) => void handleChange({ boxTypeMandatory: e.target.value })}
+            disabled={loading || saving}
+            className="border-2 border-black rounded p-2 text-black focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 shadow-sm bg-white"
+          >
+            <option value="No">Optional</option>
+            <option value="Yes">Mandatory</option>
+          </select>
+          <div className="rounded border border-black bg-slate-50 px-4 py-3 text-sm text-black leading-6">
+            {isBoxTypeMandatory(currentSetting)
+              ? "A production job cannot be planned until the item has a Box Type in NPD."
+              : "A production job can be planned without a Box Type. The Production Form shows which figures stay blank."}
           </div>
         </div>
 
