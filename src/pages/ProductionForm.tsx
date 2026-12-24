@@ -292,7 +292,8 @@ export function ProductionForm() {
   const selectedItem = npdItems.find((item) => item.id === String(selectedOrder?.itemId || "").trim());
   const selectedInternalUps = calculateInternalUps((selectedItem as any)?.rapcForSingleBox);
   const selectedCompany = companies.find((company) => company.id === selectedOrder?.companyId);
-  const selectedErp = String(selectedOrder?.erpCode || "").trim();
+  // An order taken before its item had an ERP code keeps a blank one, so fall back to the item's code.
+  const selectedErp = String(selectedOrder?.erpCode || "").trim() || String(selectedItem?.erp || "").trim();
   const selectedScheduleConsumedQty = selectedSchedule
     ? Number(consumptionByScheduleId.get(selectedSchedule.id)?.effectiveConsumedQty || 0)
     : 0;
@@ -455,7 +456,7 @@ export function ProductionForm() {
         ...prev,
         companyName: selectedCompany?.name || "",
         rate: selectedOrder?.rate ?? "",
-        erpCode: String(selectedOrder?.erpCode || ""),
+        erpCode: selectedErp,
         noOfParts: selectedItem.noOfParts ?? "",
         ups: selectedInternalUps ?? selectedItem.ups ?? "",
         length: selectedItem.length ?? "",
@@ -476,7 +477,7 @@ export function ProductionForm() {
         printingColor: joinPrintingColors(selectedItem.printingColour1, selectedItem.printingColour2),
       }));
     }
-  }, [selectedItem, selectedCompany, selectedOrder, selectedLowestGsmProduction, selectedInternalUps]);
+  }, [selectedItem, selectedCompany, selectedOrder, selectedLowestGsmProduction, selectedInternalUps, selectedErp]);
 
   useEffect(() => {
     if (!selectedScheduleId) {
@@ -885,7 +886,7 @@ export function ProductionForm() {
               <InfoTile label="Company" value={selectedCompany?.name || "-"} />
               <InfoTile label="Item" value={selectedItem?.name || "-"} />
               <InfoTile label="Type" value={String((selectedItem as any)?.boxType || "-")} />
-              <InfoTile label="ERP Code" value={selectedOrder.erpCode || "-"} />
+              <InfoTile label="ERP Code" value={selectedErp || "-"} />
               <InfoTile label="Order Qty" value={`${selectedOrderQty}${selectedItem?.uom ? ` ${selectedItem.uom}` : ""}`} />
               <InfoTile label="Balance Order Qty" value={`${balanceOrderQty}${selectedItem?.uom ? ` ${selectedItem.uom}` : ""}`} />
             </div>
