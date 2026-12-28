@@ -15,6 +15,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
+if (process.env.NODE_ENV === "production") {
+  const stopNow = () => process.kill(process.pid, "SIGKILL");
+  process.once("SIGTERM", stopNow);
+  process.once("exit", stopNow);
+}
 app.use(express.json({ limit: "50mb" }));
 app.get("/uploads/:filename", async (req, res, next) => {
   const filename = String(req.params.filename || "").trim();
