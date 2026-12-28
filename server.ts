@@ -20,6 +20,16 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
 
+// Hostinger stops the app when it is idle and starts it again on the next visit.
+// Node can freeze during its own shutdown; the frozen process keeps the site's
+// socket and every visit then ends in a 504. Killing the process outright skips
+// that shutdown. All data is in MySQL, so there is nothing to clean up here.
+if (process.env.NODE_ENV === "production") {
+  const stopNow = () => process.kill(process.pid, "SIGKILL");
+  process.once("SIGTERM", stopNow);
+  process.once("exit", stopNow);
+}
+
 app.use(express.json({ limit: "50mb" }));
 
 app.get("/uploads/:filename", async (req, res, next) => {
